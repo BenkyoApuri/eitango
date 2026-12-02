@@ -123,74 +123,114 @@ function days7(){ let n=0; for(let i=0;i<7;i++){ const d=S.days[addDays(today(),
 
 window.APP={};
 /* ===== 相棒（覚えた単語で進化） ===== */
-// 相棒（オリジナル）8段階のSVGを作る
+// 相棒（オリジナル）8段階 — 前半かわいく、後半は強そうに
 function mon(stage){
   const S=stage;
-  const body=['#8fd3c7','#7cc8f0','#6fb6f2','#5aa0ee','#5b86e8','#6a6fe0','#7a5ad6','#8a46cc'][S-1];
-  const belly='#fff6d8';
-  const scale=[0,0.55,0.68,0.78,0.88,0.95,1.0,1.05][S-1];
+  const body=['#9fe0d6','#8fd0ff','#86c2ff','#7aa8ff','#6f8cff','#5f6ff0','#5a52d8','#4a3aa8'][S-1];
+  const dark=['#5fb3a6','#4d9fe0','#4a8fe0','#3f73d6','#3a5cc9','#3346b8','#2f2f9e','#251a6e'][S-1];
+  const wingC=['','','','','#3a5cc9','#3346b8','#2a2a8a','#1e1450'][S-1];
+  const memC=['','','','','#a9c4ff','#9aa8ff','#8f86f0','#7a5ad6'][S-1];
+  const sc=[0,0.62,0.72,0.8,0.88,0.95,1.0,1.04][S-1];
+  const tall=[0,1,1,1,1.04,1.1,1.14,1.18][S-1];   // 後半は少し縦長でたくましく
+  const cx=256, cy=300;
+  let d=`<defs>
+  <radialGradient id="sh${S}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="au${S}" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffdd55" stop-opacity=".95"/><stop offset=".55" stop-color="#ff8a2a" stop-opacity=".55"/><stop offset="1" stop-color="#ff4d2e" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gold${S}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#ffcf3f"/><stop offset="1" stop-color="#d89a00"/></linearGradient>
+  <linearGradient id="egg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#ffe3b5"/></linearGradient></defs>`;
   let g='';
-  const defs=`<defs><radialGradient id="glow${S}"><stop offset="0" stop-color="#fff7b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff7b0" stop-opacity="0"/></radialGradient>
-  <linearGradient id="egg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#ffe0a8"/></linearGradient></defs>`;
   if(S===1){
-    g+=`<ellipse cx="256" cy="420" rx="110" ry="18" fill="#000" opacity=".12"/>
-    <path d="M256 110 C340 110 380 250 380 320 C380 395 325 430 256 430 C187 430 132 395 132 320 C132 250 172 110 256 110Z" fill="url(#egg)" stroke="#e8b86a" stroke-width="6"/>
-    <path d="M150 300 l35 -25 l35 25 l35 -25 l35 25 l35 -25 l35 25 l25 -18" stroke="#5ab3a7" stroke-width="10" fill="none" stroke-linejoin="round"/>
-    <text x="212" y="230" font-family="DejaVu Sans" font-weight="bold" font-size="46" fill="#f2a93b">a</text>
-    <text x="270" y="200" font-family="DejaVu Sans" font-weight="bold" font-size="34" fill="#5ab3a7">b</text>
-    <text x="300" y="380" font-family="DejaVu Sans" font-weight="bold" font-size="40" fill="#f2a93b">c</text>`;
-    return wrap(defs+g);
+    g+=`<ellipse cx="256" cy="430" rx="100" ry="16" fill="#000" opacity=".1"/>
+    <path d="M256 120 C335 120 372 250 372 322 C372 392 322 425 256 425 C190 425 140 392 140 322 C140 250 177 120 256 120Z" fill="url(#egg)" stroke="#f0c27a" stroke-width="7"/>
+    <circle cx="200" cy="215" r="22" fill="#ffd0e0"/><circle cx="315" cy="260" r="17" fill="#c9ecff"/><circle cx="230" cy="350" r="19" fill="#d8f5d0"/><circle cx="318" cy="365" r="13" fill="#ffd0e0"/>
+    <text x="200" y="230" font-family="DejaVu Sans" font-weight="bold" font-size="30" fill="#e07a9b" text-anchor="middle">a</text>
+    <text x="315" y="271" font-family="DejaVu Sans" font-weight="bold" font-size="24" fill="#4d9fe0" text-anchor="middle">b</text>
+    <text x="230" y="362" font-family="DejaVu Sans" font-weight="bold" font-size="26" fill="#5aa65a" text-anchor="middle">c</text>
+    <path d="M220 140 Q240 128 262 132" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".9"/>`;
+    return wrap(d+g);
   }
-  const cx=256, cy=290;
-  g+=`<ellipse cx="256" cy="440" rx="${120*scale+20}" ry="16" fill="#000" opacity=".12"/>`;
-  if(S>=7) g+=`<circle cx="256" cy="270" r="230" fill="url(#glow${S})"/>`;
-  // wings
-  if(S>=5){ const w=S>=8?1.08:(S>=7?1.0:(S>=6?0.92:0.8));
-    g+=`<g fill="#fff" stroke="${body}" stroke-width="6" opacity=".95">
-    <path d="M${cx-90*scale} ${cy-20} C${cx-200*w} ${cy-150*w} ${cx-230*w} ${cy-40} ${cx-200*w} ${cy+20} C${cx-170*w} ${cy} ${cx-150*w} ${cy+30} ${cx-100*scale} ${cy+20}Z"/>
-    <path d="M${cx+90*scale} ${cy-20} C${cx+200*w} ${cy-150*w} ${cx+230*w} ${cy-40} ${cx+200*w} ${cy+20} C${cx+170*w} ${cy} ${cx+150*w} ${cy+30} ${cx+100*scale} ${cy+20}Z"/></g>`;
-  }
-  // tail
-  if(S>=4){ g+=`<path d="M${cx+100*scale} ${cy+80*scale} C${cx+190*scale} ${cy+90*scale} ${cx+200*scale} ${cy-10} ${cx+160*scale} ${cy-40*scale}" stroke="${body}" stroke-width="${26*scale}" stroke-linecap="round" fill="none"/>`;
-    g+=`<circle cx="${cx+160*scale}" cy="${cy-45*scale}" r="${18*scale}" fill="#f2a93b"/>`; }
-  // feet
-  if(S>=3){ g+=`<ellipse cx="${cx-55*scale}" cy="${cy+128*scale}" rx="${34*scale}" ry="${20*scale}" fill="${body}" stroke="#3b5aa8" stroke-opacity=".25" stroke-width="4"/>
-  <ellipse cx="${cx+55*scale}" cy="${cy+128*scale}" rx="${34*scale}" ry="${20*scale}" fill="${body}" stroke="#3b5aa8" stroke-opacity=".25" stroke-width="4"/>`; }
-  // ears / antenna
-  if(S>=2){
-    if(S<=3){ g+=`<path d="M${cx} ${cy-125*scale} C${cx-5} ${cy-170*scale} ${cx+20} ${cy-190*scale} ${cx+30} ${cy-180*scale}" stroke="${body}" stroke-width="${10*scale+2}" fill="none" stroke-linecap="round"/><circle cx="${cx+32}" cy="${cy-182*scale}" r="${14*scale+4}" fill="#f2a93b"/>`; }
-    else { const eh=S>=6?1.25:1;
-      g+=`<path d="M${cx-70*scale} ${cy-95*scale} L${cx-110*scale} ${cy-195*scale*eh} L${cx-25*scale} ${cy-120*scale}Z" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="4"/>
-      <path d="M${cx+70*scale} ${cy-95*scale} L${cx+110*scale} ${cy-195*scale*eh} L${cx+25*scale} ${cy-120*scale}Z" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="4"/>
-      <path d="M${cx-62*scale} ${cy-110*scale} L${cx-95*scale} ${cy-170*scale*eh} L${cx-40*scale} ${cy-122*scale}Z" fill="#ffd1e0"/>
-      <path d="M${cx+62*scale} ${cy-110*scale} L${cx+95*scale} ${cy-170*scale*eh} L${cx+40*scale} ${cy-122*scale}Z" fill="#ffd1e0"/>`; }
-  }
-  // body
-  g+=`<ellipse cx="${cx}" cy="${cy}" rx="${125*scale}" ry="${135*scale}" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="5"/>`;
-  g+=`<ellipse cx="${cx}" cy="${cy+40*scale}" rx="${78*scale}" ry="${78*scale}" fill="${belly}"/>`;
-  // letter on belly
+  const R=130*sc, RY=118*sc*tall;
+  // オーラ（7〜8）
+  if(S>=7){ const a=S>=8?1.05:0.92;
+    g+=`<path d="M${cx} ${cy-235*a} C${cx+40*a} ${cy-170*a} ${cx+90*a} ${cy-200*a} ${cx+95*a} ${cy-150*a} C${cx+140*a} ${cy-160*a} ${cx+170*a} ${cy-110*a} ${cx+150*a} ${cy-70*a} C${cx+210*a} ${cy-60*a} ${cx+215*a} ${cy+20*a} ${cx+175*a} ${cy+60*a} C${cx+205*a} ${cy+110*a} ${cx+170*a} ${cy+150*a} ${cx+120*a} ${cy+140*a} L${cx-120*a} ${cy+140*a} C${cx-170*a} ${cy+150*a} ${cx-205*a} ${cy+110*a} ${cx-175*a} ${cy+60*a} C${cx-215*a} ${cy+20*a} ${cx-210*a} ${cy-60*a} ${cx-150*a} ${cy-70*a} C${cx-170*a} ${cy-110*a} ${cx-140*a} ${cy-160*a} ${cx-95*a} ${cy-150*a} C${cx-90*a} ${cy-200*a} ${cx-40*a} ${cy-170*a} ${cx} ${cy-235*a}Z" fill="url(#au${S})"/>`; }
+  g+=`<ellipse cx="${cx}" cy="${cy+RY+16}" rx="${R*0.95}" ry="14" fill="#000" opacity=".12"/>`;
+  // マント（8）
+  if(S>=8){ g+=`<path d="M${cx-R*0.7} ${cy-RY*0.35} C${cx-R*1.5} ${cy+RY*0.4} ${cx-R*1.3} ${cy+RY*1.1} ${cx-R*0.9} ${cy+RY*1.05} L${cx+R*0.9} ${cy+RY*1.05} C${cx+R*1.3} ${cy+RY*1.1} ${cx+R*1.5} ${cy+RY*0.4} ${cx+R*0.7} ${cy-RY*0.35}Z" fill="#c8263f" stroke="#7a0f22" stroke-width="5"/>`; }
+  // 羽：5〜はドラゴンの翼
+  if(S>=5){ const w=[0,0,0,0,0.68,0.76,0.8,0.82][S-1];
+    for(const sx of [-1,1]){
+      const x0=cx+sx*R*0.75, y0=cy-RY*0.35;
+      const p=(dx,dy)=>`${x0+sx*dx*w} ${y0+dy*w}`;
+      g+=`<path d="M${x0} ${y0} L${p(60,-120)} L${p(175,-150)} L${p(160,-95)} Q${p(150,-40)} ${p(185,-10)} Q${p(140,0)} ${p(130,40)} Q${p(100,10)} ${p(75,45)} Q${p(55,15)} ${x0+sx*20} ${y0+40}Z" fill="${memC}" stroke="${wingC}" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M${x0} ${y0} L${p(60,-120)} L${p(175,-150)} M${p(60,-120)} L${p(185,-10)} M${p(60,-120)} L${p(130,40)} M${p(60,-120)} L${p(75,45)}" stroke="${wingC}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${p(175,-150)} l${sx*18} -10 l${-sx*8} 18z" fill="${wingC}"/>`;
+    } }
+  else if(S===4){ /* 小さな羽はまだない */ }
+  // しっぽ（6〜はトゲ付き）
+  if(S>=4){ const tp=`M${cx+R*0.75} ${cy+RY*0.55} C${cx+R*1.4} ${cy+RY*0.65} ${cx+R*1.45} ${cy-RY*0.05} ${cx+R*1.2} ${cy-RY*0.25}`;
+    g+=`<path d="${tp}" stroke="${body}" stroke-width="${26*sc}" stroke-linecap="round" fill="none"/><path d="${tp}" stroke="${dark}" stroke-opacity=".3" stroke-width="4" fill="none"/>`;
+    if(S>=6){ for(const [tx,ty] of [[1.25,0.5],[1.38,0.2],[1.33,-0.08]]) g+=`<path d="M${cx+R*tx} ${cy+RY*ty} l${16*sc} ${-6*sc} l${-8*sc} ${16*sc}z" fill="url(#gold${S})" stroke="#b07800" stroke-width="2"/>`;
+      g+=`<path d="M${cx+R*1.2} ${cy-RY*0.25} l${-14*sc} ${-34*sc} l${30*sc} ${20*sc}z" fill="url(#gold${S})" stroke="#b07800" stroke-width="2"/>`; }
+    else g+=`<circle cx="${cx+R*1.2}" cy="${cy-RY*0.25}" r="${15*sc}" fill="#ffc94d"/>`; }
+  // 耳：4は丸、5〜はとがる
+  if(S>=4){
+    for(const sx of [-1,1]){
+      const bx=cx+sx*R*0.55, by=cy-RY*0.78;
+      if(S===4){
+        g+=`<path d="M${bx-sx*30*sc} ${by+10*sc} C${bx-sx*20*sc} ${by-70*sc} ${bx+sx*45*sc} ${by-85*sc} ${bx+sx*45*sc} ${by-30*sc} C${bx+sx*45*sc} ${by} ${bx+sx*35*sc} ${by+15*sc} ${bx+sx*20*sc} ${by+20*sc}Z" fill="${body}" stroke="${dark}" stroke-opacity=".3" stroke-width="4"/>
+        <path d="M${bx-sx*12*sc} ${by+5*sc} C${bx-sx*5*sc} ${by-45*sc} ${bx+sx*30*sc} ${by-55*sc} ${bx+sx*30*sc} ${by-20*sc} C${bx+sx*30*sc} ${by} ${bx+sx*20*sc} ${by+8*sc} ${bx+sx*10*sc} ${by+12*sc}Z" fill="#ffc8dc"/>`;
+      } else { const eh=[0,0,0,0,1,1.15,1.25,1.35][S-1];
+        g+=`<path d="M${bx-sx*35*sc} ${by+15*sc} L${bx+sx*35*sc} ${by-95*sc*eh} L${bx+sx*45*sc} ${by+15*sc}Z" fill="${body}" stroke="${dark}" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M${bx-sx*15*sc} ${by+8*sc} L${bx+sx*30*sc} ${by-62*sc*eh} L${bx+sx*32*sc} ${by+8*sc}Z" fill="${dark}" opacity=".55"/>`;
+      }
+    } }
+  // 足（5〜は爪）
+  if(S>=3){ for(const sx of [-1,1]){ const fx=cx+sx*R*0.45, fy=cy+RY*0.95;
+    g+=`<ellipse cx="${fx}" cy="${fy}" rx="${32*sc}" ry="${19*sc}" fill="${body}" stroke="${dark}" stroke-opacity=".4" stroke-width="4"/>`;
+    if(S>=5) for(const k of [-1,0,1]) g+=`<path d="M${fx+k*14*sc-5*sc} ${fy-4*sc} l${5*sc} ${-14*sc} l${5*sc} ${14*sc}z" fill="#fff" transform="rotate(180 ${fx+k*14*sc} ${fy+4*sc})"/>`;
+  } }
+  // 体
+  g+=`<ellipse cx="${cx}" cy="${cy}" rx="${R}" ry="${RY}" fill="${body}" stroke="${dark}" stroke-opacity=".5" stroke-width="5"/>
+  <ellipse cx="${cx}" cy="${cy}" rx="${R}" ry="${RY}" fill="url(#sh${S})"/>`;
+  // 触角（2〜3）
+  if(S<=3){ g+=`<path d="M${cx} ${cy-RY+4} C${cx-4} ${cy-RY-40*sc} ${cx+18*sc} ${cy-RY-58*sc} ${cx+30*sc} ${cy-RY-52*sc}" stroke="${dark}" stroke-width="${7*sc+2}" fill="none" stroke-linecap="round"/>
+    <circle cx="${cx+32*sc}" cy="${cy-RY-54*sc}" r="${15*sc+3}" fill="#ffc94d"/><circle cx="${cx+27*sc}" cy="${cy-RY-59*sc}" r="${5*sc}" fill="#fff"/>`; }
+  // おなか／よろい
+  if(S>=7){ g+=`<path d="M${cx-R*0.55} ${cy+RY*0.05} L${cx+R*0.55} ${cy+RY*0.05} L${cx+R*0.48} ${cy+RY*0.65} L${cx} ${cy+RY*0.9} L${cx-R*0.48} ${cy+RY*0.65}Z" fill="url(#gold${S})" stroke="#a87300" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M${cx-R*0.4} ${cy+RY*0.18} L${cx+R*0.4} ${cy+RY*0.18}" stroke="#fff6c8" stroke-width="5" opacity=".7"/>`; }
+  else g+=`<ellipse cx="${cx}" cy="${cy+RY*0.42}" rx="${R*0.5}" ry="${RY*0.4}" fill="#fff8e6"/>`;
   const L=['','a','ab','abc','ABC','ABC','ABC','★'][S-1];
-  g+=`<text x="${cx}" y="${cy+65*scale}" font-family="DejaVu Sans" font-weight="bold" font-size="${(S>=8?70:44)*scale}" fill="${S>=8?'#f2a93b':'#5a6bb8'}" text-anchor="middle">${L}</text>`;
-  // arms
-  if(S>=3){ g+=`<ellipse cx="${cx-118*scale}" cy="${cy+15*scale}" rx="${22*scale}" ry="${34*scale}" fill="${body}" transform="rotate(25 ${cx-118*scale} ${cy+15*scale})"/>
-  <ellipse cx="${cx+118*scale}" cy="${cy+15*scale}" rx="${22*scale}" ry="${34*scale}" fill="${body}" transform="rotate(-25 ${cx+118*scale} ${cy+15*scale})"/>`; }
-  // face
-  const ey=cy-45*scale, ex=45*scale, er=(S<=3?26:22)*scale;
-  g+=`<circle cx="${cx-ex}" cy="${ey}" r="${er}" fill="#fff"/><circle cx="${cx+ex}" cy="${ey}" r="${er}" fill="#fff"/>
-  <circle cx="${cx-ex+4}" cy="${ey+3}" r="${er*0.62}" fill="#1e2a4a"/><circle cx="${cx+ex+4}" cy="${ey+3}" r="${er*0.62}" fill="#1e2a4a"/>
-  <circle cx="${cx-ex+10}" cy="${ey-6}" r="${er*0.22}" fill="#fff"/><circle cx="${cx+ex+10}" cy="${ey-6}" r="${er*0.22}" fill="#fff"/>
-  <ellipse cx="${cx-75*scale}" cy="${cy-5*scale}" rx="${16*scale}" ry="${9*scale}" fill="#ff8fab" opacity=".6"/><ellipse cx="${cx+75*scale}" cy="${cy-5*scale}" rx="${16*scale}" ry="${9*scale}" fill="#ff8fab" opacity=".6"/>
-  <path d="M${cx-16*scale} ${cy-8*scale} Q${cx} ${cy+10*scale} ${cx+16*scale} ${cy-8*scale}" stroke="#1e2a4a" stroke-width="${6*scale}" fill="none" stroke-linecap="round"/>`;
-  // scarf (6+)
-  if(S>=6){ g+=`<path d="M${cx-95*scale} ${cy-10} Q${cx} ${cy+25*scale} ${cx+95*scale} ${cy-10}" stroke="#ff5c5c" stroke-width="${18*scale}" fill="none" stroke-linecap="round"/>
-  <path d="M${cx+60*scale} ${cy+8*scale} l${30*scale} ${55*scale} l${-20*scale} ${4*scale}z" fill="#ff5c5c"/>`; }
-  // horn (6+)
-  if(S>=6){ g+=`<path d="M${cx-12*scale} ${cy-125*scale} L${cx} ${cy-(S>=8?205:170)*scale} L${cx+12*scale} ${cy-125*scale}Z" fill="#ffd23f" stroke="#e0a800" stroke-width="3"/>`; }
-  // crown (8)
-  if(S>=8){ g+=`<path d="M${cx-60} ${cy-150*scale} l15 -45 l25 30 l20 -45 l20 45 l25 -30 l15 45z" fill="#ffd23f" stroke="#e0a800" stroke-width="4"/>
-  <g fill="#ffd23f"><polygon points="90,110 97,130 118,130 101,142 108,162 90,150 72,162 79,142 62,130 83,130"/><polygon points="425,90 431,107 449,107 435,117 440,134 425,124 410,134 415,117 401,107 419,107"/><polygon points="430,330 435,343 449,343 438,351 442,364 430,356 418,364 422,351 411,343 425,343"/></g>`; }
-  if(S===7){ g+=`<g fill="#ffe680"><circle cx="100" cy="140" r="8"/><circle cx="420" cy="110" r="10"/><circle cx="410" cy="360" r="7"/></g>`; }
-  return wrap(defs+g);
+  g+=`<text x="${cx}" y="${cy+RY*(S>=7?0.58:0.56)}" font-family="DejaVu Sans" font-weight="bold" font-size="${(S>=8?52:(L.length>2?30:36))*sc}" fill="${S>=7?'#8a4b00':dark}" text-anchor="middle">${L}</text>`;
+  // 手（5〜は爪）
+  if(S>=3){ for(const sx of [-1,1]){ const hx=cx+sx*R*0.9, hy=cy+RY*0.25;
+    g+=`<ellipse cx="${hx}" cy="${hy}" rx="${18*sc}" ry="${26*sc}" fill="${body}" stroke="${dark}" stroke-opacity=".4" stroke-width="4" transform="rotate(${sx*-20} ${hx} ${hy})"/>`;
+    if(S>=5) for(const k of [-1,0,1]) g+=`<path d="M${hx+k*9*sc-4*sc} ${hy+20*sc} l${4*sc} ${12*sc} l${4*sc} ${-12*sc}z" fill="#fff"/>`;
+  } }
+  // 顔
+  const ey=cy-RY*0.15, ex=R*0.42, er=R*0.2;
+  const strong=S>=5;
+  for(const sx of [-1,1]){ const x=cx+sx*ex;
+    g+=`<ellipse cx="${x}" cy="${ey}" rx="${er}" ry="${er*(strong?1.0:1.15)}" fill="#2a2440"/>
+    <ellipse cx="${x}" cy="${ey+er*0.5}" rx="${er*0.7}" ry="${er*0.35}" fill="${S>=7?'#ffb020':'#5b4a9e'}" opacity="${S>=7?.8:.55}"/>
+    <circle cx="${x-er*0.35}" cy="${ey-er*0.38}" r="${er*0.36}" fill="#fff"/>
+    <circle cx="${x+er*0.35}" cy="${ey+er*0.35}" r="${er*0.14}" fill="#fff"/>`;
+    if(strong){ // きりっとした眉（まぶた）
+      g+=`<path d="M${x-sx*er*1.25} ${ey-er*1.35} L${x+sx*er*1.05} ${ey-er*0.85}" stroke="#2a2440" stroke-width="${8*sc}" stroke-linecap="round"/>
+      <path d="M${x-er*1.1} ${ey-er*1.05} Q${x} ${ey-er*0.6} ${x+er*1.1} ${ey-er*1.05} L${x+er*1.1} ${ey-er*1.4} L${x-er*1.1} ${ey-er*1.4}Z" fill="${body}" transform="rotate(${sx*12} ${x} ${ey})"/>`; }
+  }
+  if(!strong){ for(const sx of [-1,1]) g+=`<ellipse cx="${cx+sx*R*0.66}" cy="${ey+er*1.25}" rx="${R*0.13}" ry="${R*0.08}" fill="#ff8fb3" opacity=".55"/>`;
+    g+=`<path d="M${cx-R*0.1} ${ey+er*0.9} Q${cx-R*0.05} ${ey+er*1.3} ${cx} ${ey+er*0.95} Q${cx+R*0.05} ${ey+er*1.3} ${cx+R*0.1} ${ey+er*0.9}" stroke="#2a2440" stroke-width="${4.5*sc+1}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  else { // 自信のある笑い＋キバ
+    g+=`<path d="M${cx-R*0.16} ${ey+er*1.0} Q${cx} ${ey+er*1.55} ${cx+R*0.18} ${ey+er*0.85}" stroke="#2a2440" stroke-width="${5*sc+1}" fill="none" stroke-linecap="round"/>
+    <path d="M${cx-R*0.1} ${ey+er*1.18} l${5*sc} ${12*sc} l${5*sc} ${-10*sc}z" fill="#fff" stroke="#2a2440" stroke-width="2"/>
+    <path d="M${cx+R*0.06} ${ey+er*1.14} l${5*sc} ${12*sc} l${5*sc} ${-11*sc}z" fill="#fff" stroke="#2a2440" stroke-width="2"/>`; }
+  // 角（6〜は2本、だんだん大きく）
+  if(S>=6){ const hh=[0,0,0,0,0,50,65,85][S-1]*sc;
+    for(const sx of [-1,1]) g+=`<path d="M${cx+sx*R*0.22} ${cy-RY*0.92} C${cx+sx*R*0.25} ${cy-RY-hh*0.6} ${cx+sx*R*0.45} ${cy-RY-hh} ${cx+sx*R*0.6} ${cy-RY-hh*1.05} C${cx+sx*R*0.45} ${cy-RY-hh*0.5} ${cx+sx*R*0.42} ${cy-RY*0.95} ${cx+sx*R*0.38} ${cy-RY*0.85}Z" fill="url(#gold${S})" stroke="#a87300" stroke-width="4" stroke-linejoin="round"/>`; }
+  // 王冠（8）
+  if(S>=8){ g+=`<path d="M${cx-50} ${cy-RY-4} l10 -48 l22 28 l18 -46 l18 46 l22 -28 l10 48z" fill="url(#gold8)" stroke="#a87300" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="${cx}" cy="${cy-RY-30}" r="8" fill="#e0203c"/><circle cx="${cx-30}" cy="${cy-RY-18}" r="5" fill="#2bb3ff"/><circle cx="${cx+30}" cy="${cy-RY-18}" r="5" fill="#2bb3ff"/>`; }
+  return wrap(d+g);
 }
 function wrap(inner){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${inner}</svg>` }
 
