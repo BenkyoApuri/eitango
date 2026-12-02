@@ -109,6 +109,7 @@ const WORDS = [{"w": "will", "p": "名", "m": "意志、遺言", "s": "She showe
 const WMAP = Object.fromEntries(WORDS.map(x=>[x.w,x]));
 const KEY = 'kjuken_english_mobile_v2';
 const PH_N = 3;
+const APP_VER = '2026-12-03c（初回は四択だけ・周回で解説が増える・熟語は復習で）';
 const GOAL_TOTAL = 2024, GOAL_DATE = '2027-03-31', DAILY = 20, REVIEW_N = 10;
 
 /* ===== 記録 ===== */
@@ -506,15 +507,32 @@ APP.go=go; APP.home=home;
 function reviewQ(){
   const T=S.today; const w=T.review[T.ri]; const x=WMAP[w];
   if(!x){ T.ri++; if(T.ri>=T.review.length){ T.phase=(T.phrev||[]).length?'phrase':'check'; save() } return go() }
-  const opts=shuffle([x.m,...distractors(x, 2+Math.floor(Math.random()*3), null)]);
-  T.cur={w, opts}; save();
-  qView('① 復習', `${T.ri+1} / ${T.review.length}`, x, opts, 'APP.revAns');
+  if(!T.cur||T.cur.w!==w){ T.cur={w, opts:null}; save() }
+  if(T.cur.opts) return qView('① 復習', `${T.ri+1} / ${T.review.length}`, x, T.cur.opts, 'APP.revAns');
+  render(`<header><button class="ghost" onclick="APP.pause()">⏸</button><h1>① 復習</h1><span class="muted">${T.ri+1} / ${T.review.length}</span></header>
+  <div class="card">
+    <div class="row" style="align-items:flex-start">${spk(plain(x.s))}<div class="sent">${marked(x.s)}</div></div>
+    <div class="prompt">この文全体の意味、わかる？ 頭の中で訳してから押してね。</div>
+    <div id="rv"><div class="links"><button class="primary" onclick="APP.revKnow()">わかる</button><button onclick="APP.revChoice()">わからない（選択肢を出す）</button></div></div>
+  </div>`)
 }
-APP.revAns=function(k){
-  const T=S.today; const x=WMAP[T.cur.w]; const ok=T.cur.opts[k]===x.m;
+APP.revChoice=function(){ const T=S.today, x=WMAP[T.cur.w];
+  T.cur.opts=shuffle([x.m,...distractors(x, 2+Math.floor(Math.random()*3), null)]); save();
+  qView('① 復習', `${T.ri+1} / ${T.review.length}`, x, T.cur.opts, 'APP.revAns') };
+APP.revKnow=function(){ const x=WMAP[S.today.cur.w];
+  document.getElementById('rv').innerHTML=`<div class="trans"><div><b>${esc(x.w)}</b>＝${esc(x.m)}</div><div style="margin-top:4px">${esc(x.sj)}</div></div>
+  <div class="prompt" style="margin-top:10px">自分の訳と合ってた？</div>
+  <div class="links"><button onclick="APP.revSelf(1)">○ 合ってた</button><button onclick="APP.revSelf(0)">× ちがってた</button></div>` };
+APP.revSelf=function(ok){ const T=S.today, x=WMAP[T.cur.w]; const rv=document.getElementById('rv'); if(rv) rv.innerHTML='';
+  revRecord(x,!!ok);
+  feedback(x,!!ok,-1,[], T.ri+1<T.review.length?'次へ':'新しい単語へ', 'APP.revNext') };
+function revRecord(x,ok){ const T=S.today;
   const l=S.learned[x.w]; if(l){ l.seen=(l.seen||0)+1; if(ok){ l.miss=Math.max(0,(l.miss||0)-0.5) } else { l.miss=(l.miss||0)+1 } }
   if(ok) T.rRight++; else T.rWrong.push(x.w);
-  logA(x.w,ok,'r'); save();
+  logA(x.w,ok,'r'); save() }
+APP.revAns=function(k){
+  const T=S.today; const x=WMAP[T.cur.w]; const ok=T.cur.opts[k]===x.m;
+  revRecord(x,ok);
   feedback(x,ok,k,T.cur.opts, T.ri+1<T.review.length?'次へ':'新しい単語へ', 'APP.revNext');
 };
 APP.revNext=function(){ const T=S.today; T.ri++; if(T.ri>=T.review.length){ T.phase=(T.phrev||[]).length?'phrase':'check'; save(); return reviewDone() } save(); go() };
@@ -577,7 +595,7 @@ APP.newAns=function(k){
   if(!ok) T.wrong.push(x.w);
   logA(x.w,ok,'n'); save();
   const last=T.ni+1>=T.todo.length;
-  feedback(x,ok,k,T.cur.opts, last?(T.wrong.length?'次の周へ':'クリア！'):'次へ', 'APP.newNext');
+  feedback(x,ok,k,T.cur.opts, last?(T.wrong.length?'次の周へ':'クリア！'):'次へ', 'APP.newNext', Math.min(T.round||1,3));
 };
 APP.newNext=function(){
   const T=S.today; T.ni++;
@@ -640,19 +658,22 @@ function qView(title, prog, x, opts, fn, extra){
     <div class="opts">${opts.map((o,k)=>`<button onclick="${fn}(${k})">${esc(o)}</button>`).join('')}</div>
   </div>`)
 }
-function feedback(x,ok,k,opts,label,fn){
+function feedback(x,ok,k,opts,label,fn,lv){
+  lv=lv||9;  // 1周目=1：意味と和訳だけ／2周目=2：＋英文・語源／3周目〜=3：＋仲間の語／復習=9：全部＋熟語・構文
   document.querySelectorAll('.opts button').forEach((b,j)=>{ b.disabled=true; if(opts[j]===x.m) b.classList.add('ok'); else if(j===k) b.classList.add('ng') });
   const parts=x.parts.map(p=>`<span class="part"><b>${esc(p[0])}</b>＝${esc(p[1])}</span>`).join('');
   const rel=x.r.length? x.r.map(r=>`<div class="relrow">${spk(r[0],'sm')}<span class="rw">${hl(r[0],r[2])}</span><span>${esc(r[1])}</span></div>`).join('') : '<div class="muted">同じ成り立ちの身近な単語は少ない語です。</div>';
   const fb=document.createElement('div');
+  const sent = lv>=2 ? `<div class="trans"><div class="row" style="align-items:flex-start">${spk(plain(x.s),'sm')}<div class="sent" style="font-size:16px;margin:0">${lv>=9?markedPh(x.s,x.ph,true):marked(x.s)}</div></div><div style="margin-top:4px">${esc(x.sj)}</div></div>`
+                     : `<div class="trans">${esc(x.sj)}</div>`;
   fb.innerHTML=`<div class="card">
     <div class="verdict ${ok?'ok':'ng'}">${ok?'○ 正解！':'× ざんねん'}</div>
     <div class="word">${spk(x.w)}<span>${esc(x.w)}</span><span class="pos">${esc(x.p)}</span></div>
     <div class="mean">${esc(x.m)}</div>
-    <div class="trans"><div class="row" style="align-items:flex-start">${spk(plain(x.s),'sm')}<div class="sent" style="font-size:16px;margin:0">${markedPh(x.s,x.ph,true)}</div></div><div style="margin-top:4px">${esc(x.sj)}</div></div>
-    ${phBox(x)}
-    <div class="ety"><h3>語源</h3><div class="parts">${parts}</div><div>${esc(x.e)}</div></div>
-    <div class="rel"><h3>同じ成り立ちの仲間</h3>${rel}</div>
+    ${sent}
+    ${lv>=9?phBox(x):''}
+    ${lv>=2?`<div class="ety"><h3>語源</h3><div class="parts">${parts}</div><div>${esc(x.e)}</div></div>`:''}
+    ${lv>=3?`<div class="rel"><h3>同じ成り立ちの仲間</h3>${rel}</div>`:''}
     <button class="primary big" onclick="${fn}()">${esc(label)}</button>
   </div>`;
   app.appendChild(fb); fb.scrollIntoView({behavior:'smooth',block:'start'});
@@ -668,6 +689,7 @@ APP.menu=function(){
   ${ladderHtml()}
   <div class="card"><div style="font-weight:700">記録を作る</div><div class="muted">コピーしてLINEなどで送ってね。</div>
   <textarea id="rec" readonly>${esc(recordText())}</textarea><button class="primary" onclick="APP.copy()">コピー</button></div>
+  <div class="card"><div class="muted">バージョン：${esc(APP_VER)}</div></div>
   <div class="card"><div style="font-weight:700">読み上げの確認</div><div class="muted" id="vinfo">音声を調べています…</div>
   <div class="links"><button onclick="APP.vtest(false)">🔊 テスト（英語の声）</button><button onclick="APP.vtest(true)">🔊 テスト（声を指定しない）</button></div></div>
   <div class="card"><div style="font-weight:700">別の端末に記録を移す</div><div class="muted">送った文章をそのまま貼って「読み込む」（EN26: の部分だけ読み取ります）。</div>
