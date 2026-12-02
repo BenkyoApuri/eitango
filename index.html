@@ -331,11 +331,25 @@ function pickVoice(){
   return vs.find(v=>/en[-_]US/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null;
 }
 if('speechSynthesis' in window){ try{ speechSynthesis.onvoiceschanged=()=>{ VOICE=pickVoice() }; VOICE=pickVoice() }catch(e){} }
-function speakDevice(text,slow){
+let UTT=null; // 読み上げ中の発話を保持（Chromeで途中で消えて無音になるのを防ぐ）
+function speakDevice(text,slow,opt){
+  opt=opt||{};
   if(!('speechSynthesis' in window)){ toast('この端末では読み上げが使えません'); return }
+  const ss=window.speechSynthesis;
   if(!VOICE) VOICE=pickVoice();
-  if(!VOICE && speechSynthesis.getVoices().length){ toast('英語の音声が見つかりません。端末の設定で「英語（アメリカ）」の音声を追加してください'); return }
-  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='en-US'; if(VOICE) u.voice=VOICE; u.rate=slow?0.8:0.95; speechSynthesis.speak(u) }catch(e){ toast('読み上げできませんでした') }
+  if(!VOICE && ss.getVoices().length && !opt.noVoice){ toast('英語の音声が見つかりません。端末の設定で「英語（アメリカ）」の音声を追加してください'); return }
+  const go=()=>{
+    try{
+      UTT=new SpeechSynthesisUtterance(text); UTT.lang='en-US';
+      if(VOICE && !opt.noVoice) UTT.voice=VOICE;
+      UTT.rate=slow?0.8:0.95; UTT.volume=1;
+      UTT.onerror=ev=>{ const e=ev&&ev.error; if(e&&e!=='interrupted'&&e!=='canceled') toast('読み上げできませんでした（'+e+'）。設定→「テキスト読み上げ」を確認してね') };
+      try{ ss.resume() }catch(e){}
+      ss.speak(UTT);
+    }catch(e){ toast('読み上げできませんでした') }
+  };
+  // Androidでは cancel() の直後に speak() すると無音になることがあるので、少し待つ
+  if(ss.speaking||ss.pending){ ss.cancel(); setTimeout(go,150) } else go();
 }
 function speak(text,slow){
   if(TTS){ TTS.speak(text,{language:'en',rate:slow?0.8:0.95}).catch(err=>{ const c=err&&err.code; if(c==='not_granted'){ TTS=null; speakDevice(text,slow) } else if(c==='rate_limited'){ toast('少し待ってからもう一度押してください') } else if(c!=='viewer_stopped'&&c!=='interrupted'){ speakDevice(text,slow) } }); return }
@@ -603,8 +617,11 @@ APP.menu=function(){
   ${ladderHtml()}
   <div class="card"><div style="font-weight:700">記録を作る</div><div class="muted">コピーしてLINEなどで送ってね。</div>
   <textarea id="rec" readonly>${esc(recordText())}</textarea><button class="primary" onclick="APP.copy()">コピー</button></div>
+  <div class="card"><div style="font-weight:700">読み上げの確認</div><div class="muted" id="vinfo">音声を調べています…</div>
+  <div class="links"><button onclick="APP.vtest(false)">🔊 テスト（英語の声）</button><button onclick="APP.vtest(true)">🔊 テスト（声を指定しない）</button></div></div>
   <div class="card"><div style="font-weight:700">別の端末に記録を移す</div><div class="muted">送った文章をそのまま貼って「読み込む」（EN26: の部分だけ読み取ります）。</div>
-  <textarea id="imp" placeholder="ここに貼る"></textarea><button onclick="APP.imp()">読み込む</button></div>`)
+  <textarea id="imp" placeholder="ここに貼る"></textarea><button onclick="APP.imp()">読み込む</button></div>`);
+  voiceInfo(); setTimeout(voiceInfo,800);
 };
 function recordText(){
   const L=[]; L.push('【英単語の記録】'+today());
@@ -617,6 +634,14 @@ function recordText(){
   L.push('まちがえやすい単語：'+(hard.join(', ')||'なし'));
   L.push(''); L.push('記録の控え：EN26:'+btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({},S,{log:S.log.slice(-800)}))))));
   return L.join('\n');
+}
+APP.vtest=function(noVoice){ speakDevice('Hello! This is a test.',false,{noVoice}) };
+function voiceInfo(){
+  const el=document.getElementById('vinfo'); if(!el) return;
+  if(!('speechSynthesis' in window)){ el.textContent='このブラウザは読み上げに対応していません。'; return }
+  const vs=speechSynthesis.getVoices(); const en=vs.filter(v=>/^en/i.test(v.lang));
+  const v=pickVoice();
+  el.textContent=`音声の数：${vs.length}（英語 ${en.length}）／使う声：${v?v.name+'（'+v.lang+'）':'なし'}${TTS?'／Claudeの読み上げ：あり':''}`;
 }
 APP.copy=function(){ const t=$('#rec'); t.select(); try{ navigator.clipboard.writeText(t.value).then(()=>toast('コピーしました'),()=>{ document.execCommand('copy'); toast('コピーしました') }) }catch(e){ document.execCommand('copy'); toast('コピーしました') } };
 APP.imp=function(){ const m=$('#imp').value.match(/EN26:([A-Za-z0-9+\/=]+)/); if(!m){ toast('EN26: で始まる記録が見つかりません'); return } try{ S=Object.assign(blank(), JSON.parse(decodeURIComponent(escape(atob(m[1]))))); save(); toast('記録を読み込みました'); home() }catch(e){ toast('読み込めませんでした') } };
