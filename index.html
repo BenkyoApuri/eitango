@@ -81,6 +81,12 @@ button:disabled{opacity:.45}
 .ladder div.done{background:#dff0e6}
 .ladder div.today{outline:2px solid var(--accent)}
 .clear{text-align:center}
+.partner{display:flex;align-items:center;gap:12px}
+.partner .pm{width:120px;flex:none}
+.partner .pi{flex:1}
+.partner .pt{font-size:18px;font-weight:700}
+.pm svg,.evo svg{width:100%;height:auto;display:block}
+.evo{max-width:320px;margin:0 auto}
 .clear .em{font-size:54px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;max-width:90%;z-index:9}
 .toast.show{opacity:1}
@@ -100,7 +106,7 @@ const KEY = 'kjuken_english_mobile_v2';
 const GOAL_TOTAL = 2500, GOAL_DATE = '2027-03-31', DAILY = 20, REVIEW_N = 10;
 
 /* ===== 記録 ===== */
-function blank(){ return {known:{}, learned:{}, days:{}, pts:0, today:null, log:[]} }
+function blank(){ return {known:{}, learned:{}, days:{}, pts:0, today:null, log:[], mon:{stage:1,name:''}} }
 function load(){ try{ return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY))||{}) }catch(e){ return blank() } }
 let S = load();
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)) }catch(e){} }
@@ -114,6 +120,119 @@ function streakBefore(day){ let n=0, d=addDays(day,-1); while(S.days[d] && S.day
 function streakNow(){ const t=today(); return (S.days[t]&&S.days[t].cleared) ? streakBefore(t)+1 : streakBefore(t) }
 function ptsFor(n){ if(n%7===0) return 4+n/7; return n<=2?1:2 }  // 7日目5pt,14日目6pt…
 function days7(){ let n=0; for(let i=0;i<7;i++){ const d=S.days[addDays(today(),-i)]; if(d&&(d.cleared||d.answered)) n++ } return n }
+
+window.APP={};
+/* ===== 相棒（覚えた単語で進化） ===== */
+// 相棒（オリジナル）8段階のSVGを作る
+function mon(stage){
+  const S=stage;
+  const body=['#8fd3c7','#7cc8f0','#6fb6f2','#5aa0ee','#5b86e8','#6a6fe0','#7a5ad6','#8a46cc'][S-1];
+  const belly='#fff6d8';
+  const scale=[0,0.55,0.68,0.78,0.88,0.95,1.0,1.05][S-1];
+  let g='';
+  const defs=`<defs><radialGradient id="glow${S}"><stop offset="0" stop-color="#fff7b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff7b0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="egg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#ffe0a8"/></linearGradient></defs>`;
+  if(S===1){
+    g+=`<ellipse cx="256" cy="420" rx="110" ry="18" fill="#000" opacity=".12"/>
+    <path d="M256 110 C340 110 380 250 380 320 C380 395 325 430 256 430 C187 430 132 395 132 320 C132 250 172 110 256 110Z" fill="url(#egg)" stroke="#e8b86a" stroke-width="6"/>
+    <path d="M150 300 l35 -25 l35 25 l35 -25 l35 25 l35 -25 l35 25 l25 -18" stroke="#5ab3a7" stroke-width="10" fill="none" stroke-linejoin="round"/>
+    <text x="212" y="230" font-family="DejaVu Sans" font-weight="bold" font-size="46" fill="#f2a93b">a</text>
+    <text x="270" y="200" font-family="DejaVu Sans" font-weight="bold" font-size="34" fill="#5ab3a7">b</text>
+    <text x="300" y="380" font-family="DejaVu Sans" font-weight="bold" font-size="40" fill="#f2a93b">c</text>`;
+    return wrap(defs+g);
+  }
+  const cx=256, cy=290;
+  g+=`<ellipse cx="256" cy="440" rx="${120*scale+20}" ry="16" fill="#000" opacity=".12"/>`;
+  if(S>=7) g+=`<circle cx="256" cy="270" r="230" fill="url(#glow${S})"/>`;
+  // wings
+  if(S>=5){ const w=S>=8?1.08:(S>=7?1.0:(S>=6?0.92:0.8));
+    g+=`<g fill="#fff" stroke="${body}" stroke-width="6" opacity=".95">
+    <path d="M${cx-90*scale} ${cy-20} C${cx-200*w} ${cy-150*w} ${cx-230*w} ${cy-40} ${cx-200*w} ${cy+20} C${cx-170*w} ${cy} ${cx-150*w} ${cy+30} ${cx-100*scale} ${cy+20}Z"/>
+    <path d="M${cx+90*scale} ${cy-20} C${cx+200*w} ${cy-150*w} ${cx+230*w} ${cy-40} ${cx+200*w} ${cy+20} C${cx+170*w} ${cy} ${cx+150*w} ${cy+30} ${cx+100*scale} ${cy+20}Z"/></g>`;
+  }
+  // tail
+  if(S>=4){ g+=`<path d="M${cx+100*scale} ${cy+80*scale} C${cx+190*scale} ${cy+90*scale} ${cx+200*scale} ${cy-10} ${cx+160*scale} ${cy-40*scale}" stroke="${body}" stroke-width="${26*scale}" stroke-linecap="round" fill="none"/>`;
+    g+=`<circle cx="${cx+160*scale}" cy="${cy-45*scale}" r="${18*scale}" fill="#f2a93b"/>`; }
+  // feet
+  if(S>=3){ g+=`<ellipse cx="${cx-55*scale}" cy="${cy+128*scale}" rx="${34*scale}" ry="${20*scale}" fill="${body}" stroke="#3b5aa8" stroke-opacity=".25" stroke-width="4"/>
+  <ellipse cx="${cx+55*scale}" cy="${cy+128*scale}" rx="${34*scale}" ry="${20*scale}" fill="${body}" stroke="#3b5aa8" stroke-opacity=".25" stroke-width="4"/>`; }
+  // ears / antenna
+  if(S>=2){
+    if(S<=3){ g+=`<path d="M${cx} ${cy-125*scale} C${cx-5} ${cy-170*scale} ${cx+20} ${cy-190*scale} ${cx+30} ${cy-180*scale}" stroke="${body}" stroke-width="${10*scale+2}" fill="none" stroke-linecap="round"/><circle cx="${cx+32}" cy="${cy-182*scale}" r="${14*scale+4}" fill="#f2a93b"/>`; }
+    else { const eh=S>=6?1.25:1;
+      g+=`<path d="M${cx-70*scale} ${cy-95*scale} L${cx-110*scale} ${cy-195*scale*eh} L${cx-25*scale} ${cy-120*scale}Z" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="4"/>
+      <path d="M${cx+70*scale} ${cy-95*scale} L${cx+110*scale} ${cy-195*scale*eh} L${cx+25*scale} ${cy-120*scale}Z" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="4"/>
+      <path d="M${cx-62*scale} ${cy-110*scale} L${cx-95*scale} ${cy-170*scale*eh} L${cx-40*scale} ${cy-122*scale}Z" fill="#ffd1e0"/>
+      <path d="M${cx+62*scale} ${cy-110*scale} L${cx+95*scale} ${cy-170*scale*eh} L${cx+40*scale} ${cy-122*scale}Z" fill="#ffd1e0"/>`; }
+  }
+  // body
+  g+=`<ellipse cx="${cx}" cy="${cy}" rx="${125*scale}" ry="${135*scale}" fill="${body}" stroke="#2c3e7a" stroke-opacity=".2" stroke-width="5"/>`;
+  g+=`<ellipse cx="${cx}" cy="${cy+40*scale}" rx="${78*scale}" ry="${78*scale}" fill="${belly}"/>`;
+  // letter on belly
+  const L=['','a','ab','abc','ABC','ABC','ABC','★'][S-1];
+  g+=`<text x="${cx}" y="${cy+65*scale}" font-family="DejaVu Sans" font-weight="bold" font-size="${(S>=8?70:44)*scale}" fill="${S>=8?'#f2a93b':'#5a6bb8'}" text-anchor="middle">${L}</text>`;
+  // arms
+  if(S>=3){ g+=`<ellipse cx="${cx-118*scale}" cy="${cy+15*scale}" rx="${22*scale}" ry="${34*scale}" fill="${body}" transform="rotate(25 ${cx-118*scale} ${cy+15*scale})"/>
+  <ellipse cx="${cx+118*scale}" cy="${cy+15*scale}" rx="${22*scale}" ry="${34*scale}" fill="${body}" transform="rotate(-25 ${cx+118*scale} ${cy+15*scale})"/>`; }
+  // face
+  const ey=cy-45*scale, ex=45*scale, er=(S<=3?26:22)*scale;
+  g+=`<circle cx="${cx-ex}" cy="${ey}" r="${er}" fill="#fff"/><circle cx="${cx+ex}" cy="${ey}" r="${er}" fill="#fff"/>
+  <circle cx="${cx-ex+4}" cy="${ey+3}" r="${er*0.62}" fill="#1e2a4a"/><circle cx="${cx+ex+4}" cy="${ey+3}" r="${er*0.62}" fill="#1e2a4a"/>
+  <circle cx="${cx-ex+10}" cy="${ey-6}" r="${er*0.22}" fill="#fff"/><circle cx="${cx+ex+10}" cy="${ey-6}" r="${er*0.22}" fill="#fff"/>
+  <ellipse cx="${cx-75*scale}" cy="${cy-5*scale}" rx="${16*scale}" ry="${9*scale}" fill="#ff8fab" opacity=".6"/><ellipse cx="${cx+75*scale}" cy="${cy-5*scale}" rx="${16*scale}" ry="${9*scale}" fill="#ff8fab" opacity=".6"/>
+  <path d="M${cx-16*scale} ${cy-8*scale} Q${cx} ${cy+10*scale} ${cx+16*scale} ${cy-8*scale}" stroke="#1e2a4a" stroke-width="${6*scale}" fill="none" stroke-linecap="round"/>`;
+  // scarf (6+)
+  if(S>=6){ g+=`<path d="M${cx-95*scale} ${cy-10} Q${cx} ${cy+25*scale} ${cx+95*scale} ${cy-10}" stroke="#ff5c5c" stroke-width="${18*scale}" fill="none" stroke-linecap="round"/>
+  <path d="M${cx+60*scale} ${cy+8*scale} l${30*scale} ${55*scale} l${-20*scale} ${4*scale}z" fill="#ff5c5c"/>`; }
+  // horn (6+)
+  if(S>=6){ g+=`<path d="M${cx-12*scale} ${cy-125*scale} L${cx} ${cy-(S>=8?205:170)*scale} L${cx+12*scale} ${cy-125*scale}Z" fill="#ffd23f" stroke="#e0a800" stroke-width="3"/>`; }
+  // crown (8)
+  if(S>=8){ g+=`<path d="M${cx-60} ${cy-150*scale} l15 -45 l25 30 l20 -45 l20 45 l25 -30 l15 45z" fill="#ffd23f" stroke="#e0a800" stroke-width="4"/>
+  <g fill="#ffd23f"><polygon points="90,110 97,130 118,130 101,142 108,162 90,150 72,162 79,142 62,130 83,130"/><polygon points="425,90 431,107 449,107 435,117 440,134 425,124 410,134 415,117 401,107 419,107"/><polygon points="430,330 435,343 449,343 438,351 442,364 430,356 418,364 422,351 411,343 425,343"/></g>`; }
+  if(S===7){ g+=`<g fill="#ffe680"><circle cx="100" cy="140" r="8"/><circle cx="420" cy="110" r="10"/><circle cx="410" cy="360" r="7"/></g>`; }
+  return wrap(defs+g);
+}
+function wrap(inner){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${inner}</svg>` }
+
+
+const EVO=[0,100,300,600,1000,1500,2000,2500];
+const EVO_NAME=['たまご','生まれたて','子ども','成長期','一人前','たくましい','かがやく','最終進化'];
+function learnedCount(){ return Object.keys(S.learned).length }
+function stageOf(n){ let s=1; for(let i=0;i<EVO.length;i++) if(n>=EVO[i]) s=i+1; return s }
+function monName(){ return (S.mon&&S.mon.name)||'' }
+function partnerHtml(){
+  const n=learnedCount(), s=stageOf(n), nx=EVO[s]; const prev=EVO[s-1];
+  const pct=nx?Math.round((n-prev)/(nx-prev)*100):100;
+  const nm=monName();
+  const title = s===1 ? 'たまご' : esc(nm||'相棒')+`<span class="muted">（${EVO_NAME[s-1]}）</span>`;
+  const next = nx ? (s===1?`あと <b>${nx-n}</b> 語で生まれるよ`:`次の進化まで あと <b>${nx-n}</b> 語`) : 'さいごまで進化した！';
+  return `<div class="card partner"><div class="pm">${mon(s)}</div><div class="pi"><div class="pt">${title}</div><div>${next}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="muted">覚えた単語 ${n} 語</div></div></div>`;
+}
+function checkEvolution(){
+  const s=stageOf(learnedCount());
+  S.mon=S.mon||{stage:1,name:''};
+  if(s>S.mon.stage){ const from=S.mon.stage; S.mon.stage=s; save(); return {from,to:s} }
+  return null;
+}
+function hatchView(after){
+  render(`<header><h1>たまごがかえった！</h1></header>
+  <div class="card clear"><div class="evo">${mon(2)}</div>
+  <div class="hello">生まれたよ！</div><div>覚えた単語が100語になって、たまごがかえりました。名前をつけてあげてね。</div>
+  <input id="mname" maxlength="10" placeholder="名前（10文字まで）" style="width:100%;font-size:18px;padding:12px;border-radius:12px;border:1px solid var(--line);margin-top:12px">
+  <button class="primary big" onclick="APP.setName()">この名前にする</button></div>`);
+  APP._after=after;
+}
+APP.setName=function(){ const v=($('#mname').value||'').trim(); if(!v){ toast('名前を入れてね'); return } S.mon.name=v.slice(0,10); save(); toast(v+' がなかまになった！'); (APP._after||home)() };
+function evolveView(ev,after){
+  if(ev.from===1 && !monName()) return hatchView(after);
+  render(`<header><h1>進化した！</h1></header>
+  <div class="card clear"><div class="evo row" style="justify-content:center"><div style="width:35%;opacity:.6">${mon(ev.from)}</div><div style="font-size:30px">→</div><div style="width:55%">${mon(ev.to)}</div></div>
+  <div class="hello">${esc(monName())} が「${EVO_NAME[ev.to-1]}」に進化した！</div>
+  <div>覚えた単語が ${EVO[ev.to-1]} 語をこえたよ。${EVO[ev.to]?`次は ${EVO[ev.to]} 語で進化！`:'さいごの姿だ！'}</div>
+  <button class="primary big" onclick="APP._afterGo()">やったね！</button></div>`);
+  APP._after=after;
+}
+APP._afterGo=()=>(APP._after||home)();
 
 /* ===== 単語の状態 ===== */
 const isKnown=w=>!!S.known[w], isLearned=w=>!!S.learned[w];
@@ -194,7 +313,7 @@ function hl(word,part){ const i=word.toLowerCase().indexOf(part.toLowerCase()); 
 const spk=(t,c)=>`<button class="spk ${c||''}" data-say="${esc(t)}" aria-label="読み上げ">🔊</button>`;
 const app=$('#app');
 function render(h){ app.innerHTML=h; window.scrollTo(0,0) }
-window.APP={};
+
 
 const CHEERS=[
  'いい調子！今日の20語で、また一歩合格に近づくよ。',
@@ -229,6 +348,7 @@ function home(){
       <button onclick="APP.tired()"><span>😪</span>ちょっと疲れてる</button>
     </div>
   </div>
+  ${partnerHtml()}
   ${statsHtml()}`)
 }
 function statsHtml(){
@@ -378,6 +498,8 @@ function finishDay(){
   let gained=0;
   if(!day.pts){ const n=streakBefore(t)+1; gained=ptsFor(n); day.pts=gained; day.streak=n; S.pts+=gained }
   T.phase='done'; save();
+  const ev=checkEvolution();
+  if(ev) return evolveView(ev, ()=>doneView(gained, fresh));
   doneView(gained, fresh);
 }
 function doneView(gained, fresh){
@@ -388,6 +510,7 @@ function doneView(gained, fresh){
   ${gained?`<div class="verdict ok">+${gained} pt</div>`:''}
   <div class="muted">${n} 日つづけています ／ 合計 ${S.pts} pt</div>
   ${fresh&&fresh.length?`<div style="margin-top:8px">今日覚えた単語：${fresh.length} 語</div>`:''}</div>
+  ${partnerHtml()}
   ${ladderHtml()}
   <div class="card"><div style="font-weight:700">もう少しやる？</div>
   <div class="links"><button onclick="APP.more()">新しい単語をあと${DAILY}語</button><button ${reviewPool().length?'':'disabled'} onclick="APP.moreReview()">復習を${REVIEW_N}問</button></div></div>
@@ -447,6 +570,7 @@ function recordText(){
   const L=[]; L.push('【英単語の記録】'+today());
   L.push('直近7日の取り組み：'+days7()+'日／つづけて：'+streakNow()+'日／ポイント：'+S.pts+'pt');
   L.push('覚えた：'+Object.keys(S.learned).length+'語／知ってる：'+Object.keys(S.known).length+'語');
+  L.push('相棒：'+(monName()||'まだたまご')+'（'+EVO_NAME[stageOf(learnedCount())-1]+'）');
   const last=[]; for(let i=6;i>=0;i--){ const d=addDays(today(),-i), x=S.days[d]; last.push(d.slice(5)+' '+(x?(x.cleared?'クリア':'途中')+(x.mood==='tired'?'(疲)':'')+(x.newN!=null?' 新'+x.newN:''):'－')) }
   L.push('7日間：'+last.join(' / '));
   const hard=Object.entries(S.learned).filter(([w,l])=>l.miss>0).sort((a,b)=>b[1].miss-a[1].miss).slice(0,12).map(([w])=>w);
