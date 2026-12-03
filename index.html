@@ -50,6 +50,7 @@ button:disabled{opacity:.45}
 .prompt{font-size:14px;color:var(--sub);margin:8px 0 12px}
 .opts{display:grid;gap:10px}
 .opts button{text-align:left;font-size:17px;padding:14px}
+.opts button.unk{text-align:center;color:var(--sub);border-style:dashed}
 .opts button.ok{border-color:var(--good);background:#e9f6ee}
 .opts button.ng{border-color:var(--bad);background:#fbeceb}
 .verdict{font-size:20px;font-weight:700;margin:2px 0}
@@ -109,7 +110,7 @@ const WORDS = [{"w": "will", "p": "名", "m": "意志、遺言", "s": "She showe
 const WMAP = Object.fromEntries(WORDS.map(x=>[x.w,x]));
 const KEY = 'kjuken_english_mobile_v2';
 const PH_N = 3;
-const APP_VER = '2026-12-03d（初回は四択だけ・周回で解説が増える・熟語は復習で）';
+const APP_VER = '2026-12-03e（知ってるチェックなし・わからない→勘で答える・初回は四択だけ・周回で解説が増える・熟語は復習で）';
 const GOAL_TOTAL = 2024, GOAL_DATE = '2027-03-31', DAILY = 20, REVIEW_N = 10;
 
 /* ===== 記録 ===== */
@@ -567,6 +568,7 @@ APP.phRes=function(ok){ const T=S.today, w=T.phrev[T.pi], p=S.phr[w];
 function checkView(){
   const T=S.today;
   if(!T.newList.length){ T.phase='done'; save(); return finishDay() }
+  return APP.startNew();  // 2026-12-03：「知ってる」チェックはなし。いきなり問題へ
   const items=T.newList.map(w=>`<div class="checkitem ${isKnown(w)?'known':''}" id="ck-${w}">${spk(w,'sm')}<span class="cw">${esc(w)}</span><button class="tg" onclick="APP.tk('${w}')">${isKnown(w)?'知ってる ✓':'知ってる？'}</button></div>`).join('');
   render(`<header><h1>② 新しい単語 ${T.newList.filter(w=>!isKnown(w)).length} 語</h1></header>
   <div class="card">意味がすぐ言える単語だけ「知ってる」を押してね。その語は外して、次の単語と入れかえます。自信がなければ押さずにクイズへ。</div>
@@ -584,20 +586,23 @@ APP.startNew=function(){ const T=S.today; T.newList=T.newList.filter(w=>!isKnown
 /* --- 新しい単語：全部正解するまで周回 --- */
 function newQ(){
   const T=S.today; const w=T.todo[T.ni]; const x=WMAP[w];
-  const used=new Set(T.used[w]||[]);
-  const opts=shuffle([x.m,...distractors(x,T.round,used)]);
-  T.cur={w,opts}; save();
-  const total=T.newList.length, cleared=total-T.todo.length+ (T.ni);
-  qView(`② 新しい単語｜${T.round} 周目`, `${T.ni+1} / ${T.todo.length}`, x, opts, 'APP.newAns', dotsHtml());
+  if(!T.cur||T.cur.w!==w||T.cur.k!==T.round+'-'+T.ni){
+    const used=new Set(T.used[w]||[]);
+    T.cur={w, k:T.round+'-'+T.ni, opts:shuffle([x.m,...distractors(x,T.round,used)]), guess:false}; save() }
+  if(T.cur.guess) return qView(`② 勘で答えて｜${T.round} 周目`, `${T.ni+1} / ${T.todo.length}`, x, T.cur.opts, 'APP.newAns', dotsHtml(),
+     {prompt:'わからなくてOK。勘で1つ選んでね。<br>（勘で当たっても、この単語はクリアにならず、次の周でもう一度出ます）'});
+  qView(`② 新しい単語｜${T.round} 周目`, `${T.ni+1} / ${T.todo.length}`, x, T.cur.opts, 'APP.newAns', dotsHtml(),
+     {prompt:'下線の単語の意味を選ぼう。わからなければ「わからない」を押してね。', unk:'APP.newUnk'});
 }
 function dotsHtml(){ const T=S.today; const left=new Set(T.todo.slice(T.ni)); return `<div class="dots">${T.newList.map(w=>`<i class="${left.has(w)?'':'ok'}"></i>`).join('')}</div>` }
+APP.newUnk=function(){ const T=S.today; T.cur.guess=true; save(); go() };
 APP.newAns=function(k){
-  const T=S.today; const x=WMAP[T.cur.w]; const ok=T.cur.opts[k]===x.m;
+  const T=S.today; const x=WMAP[T.cur.w]; const hit=T.cur.opts[k]===x.m; const guess=!!T.cur.guess; const ok=hit&&!guess;
   T.used[x.w]=(T.used[x.w]||[]).concat(T.cur.opts.filter(o=>o!==x.m));
   if(!ok) T.wrong.push(x.w);
   logA(x.w,ok,'n'); save();
   const last=T.ni+1>=T.todo.length;
-  feedback(x,ok,k,T.cur.opts, last?(T.wrong.length?'次の周へ':'クリア！'):'次へ', 'APP.newNext', Math.min(T.round||1,3));
+  feedback(x,ok,k,T.cur.opts, last?(T.wrong.length?'次の周へ':'クリア！'):'次へ', 'APP.newNext', Math.min(T.round||1,3), guess?(hit?'△ 勘が当たった！（次の周でもう一度）':'× ざんねん（次の周でもう一度）'):'');
 };
 APP.newNext=function(){
   const T=S.today; T.ni++;
@@ -610,7 +615,7 @@ APP.newNext=function(){
   T.todo=shuffle(mistakes); T.wrong=[]; T.ni=0; T.round++; save();
   render(`<header><h1>${T.round-1} 周目おわり</h1></header>
   <div class="card"><div class="verdict">のこり ${mistakes.length} 語</div>
-  <div class="muted">まちがえた語だけ、もう一度。選択肢は前より似た意味の単語に変わるよ。</div>
+  <div class="muted">まちがえた語と「わからない」を押した語だけ、もう一度。選択肢は前より似た意味の単語に変わるよ。</div>
   <ul class="list">${mistakes.map(w=>`<li>${spk(w,'sm')} <b>${esc(w)}</b></li>`).join('')}</ul>
   <button class="primary big" onclick="APP.go()">${T.round} 周目へ</button></div>`)
 };
@@ -651,16 +656,17 @@ APP.more=function(){ APP.begin(S.today?S.today.mood:'genki', DAILY, false) };
 APP.moreReview=function(){ const t=today(); S.today={date:t,mood:'extra',n:0,phase:'review',review:pickReview(REVIEW_N),phrev:pickPh(PH_N),pi:0,ri:0,rRight:0,rWrong:[],newList:[],todo:[],round:0,used:{}}; save(); go() };
 
 /* ===== 問題と答えの画面 ===== */
-function qView(title, prog, x, opts, fn, extra){
+function qView(title, prog, x, opts, fn, extra, o){
+  o=o||{};
   render(`<header><button class="ghost" onclick="APP.pause()">⏸</button><h1>${esc(title)}</h1><span class="muted">${esc(prog)}</span></header>
   ${extra||''}
   <div class="card">
     <div class="row" style="align-items:flex-start">${spk(plain(x.s))}<div class="sent">${marked(x.s)}</div></div>
-    <div class="prompt">下線の単語の意味を推測しよう。わからなくても、勘で1つ選んでね。</div>
-    <div class="opts">${opts.map((o,k)=>`<button onclick="${fn}(${k})">${esc(o)}</button>`).join('')}</div>
+    <div class="prompt">${o.prompt||'下線の単語の意味を推測しよう。わからなくても、勘で1つ選んでね。'}</div>
+    <div class="opts">${opts.map((op,k)=>`<button onclick="${fn}(${k})">${esc(op)}</button>`).join('')}${o.unk?`<button class="unk" onclick="${o.unk}()">わからない</button>`:''}</div>
   </div>`)
 }
-function feedback(x,ok,k,opts,label,fn,lv){
+function feedback(x,ok,k,opts,label,fn,lv,vtext){
   lv=lv||9;  // 1周目=1：意味と和訳だけ／2周目=2：＋英文・語源／3周目〜=3：＋仲間の語／復習=9：全部＋熟語・構文
   document.querySelectorAll('.opts button').forEach((b,j)=>{ b.disabled=true; if(opts[j]===x.m) b.classList.add('ok'); else if(j===k) b.classList.add('ng') });
   const parts=x.parts.map(p=>`<span class="part"><b>${esc(p[0])}</b>＝${esc(p[1])}</span>`).join('');
@@ -669,7 +675,7 @@ function feedback(x,ok,k,opts,label,fn,lv){
   const sent = lv>=2 ? `<div class="trans"><div class="row" style="align-items:flex-start">${spk(plain(x.s),'sm')}<div class="sent" style="font-size:16px;margin:0">${lv>=9?markedPh(x.s,x.ph,true):marked(x.s)}</div></div><div style="margin-top:4px">${esc(x.sj)}</div></div>`
                      : `<div class="trans">${esc(x.sj)}</div>`;
   fb.innerHTML=`<div class="card">
-    <div class="verdict ${ok?'ok':'ng'}">${ok?'○ 正解！':'× ざんねん'}</div>
+    <div class="verdict ${ok?'ok':'ng'}">${vtext?esc(vtext):(ok?'○ 正解！':'× ざんねん')}</div>
     <div class="word">${spk(x.w)}<span>${esc(x.w)}</span><span class="pos">${esc(x.p)}</span></div>
     <div class="mean">${esc(x.m)}</div>
     ${sent}
