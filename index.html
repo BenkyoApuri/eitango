@@ -50,6 +50,8 @@ button:disabled{opacity:.45}
 .prompt{font-size:14px;color:var(--sub);margin:8px 0 12px}
 .opts{display:grid;gap:10px}
 .opts button{text-align:left;font-size:17px;padding:14px}
+.usepts{margin-top:6px;padding:6px 8px;font-size:13px;border-radius:10px}
+.ptin{font-size:28px;width:7em;padding:8px;border:1px solid #ccc;border-radius:10px;text-align:right}
 .opts button.unk{text-align:center;color:var(--sub);border-style:dashed}
 .opts button.ok{border-color:var(--good);background:#e9f6ee}
 .opts button.ng{border-color:var(--bad);background:#fbeceb}
@@ -110,7 +112,7 @@ const WORDS = [{"w": "will", "p": "名", "m": "意志、遺言", "s": "She showe
 const WMAP = Object.fromEntries(WORDS.map(x=>[x.w,x]));
 const KEY = 'kjuken_english_mobile_v2';
 const PH_N = 3;
-const APP_VER = '2026-12-03e（知ってるチェックなし・わからない→勘で答える・初回は四択だけ・周回で解説が増える・熟語は復習で）';
+const APP_VER = '2026-12-04a（ポイントをつかう・知ってるチェックなし・わからない→勘で答える・初回は四択だけ・周回で解説が増える・熟語は復習で）';
 const GOAL_TOTAL = 2024, GOAL_DATE = '2027-03-31', DAILY = 20, REVIEW_N = 10;
 
 /* ===== 記録 ===== */
@@ -445,7 +447,7 @@ function statsHtml(){
   const done=doneCount();
   return `<div class="stats">
     <div class="stat"><span class="muted">覚えた・知ってる</span><b>${done} 語</b><div class="bar"><i style="width:${Math.min(100,done/GOAL_TOTAL*100)}%"></i></div><span class="muted">目標 ${GOAL_TOTAL} 語</span></div>
-    <div class="stat"><span class="muted">つづけて</span><b>${streakNow()} 日</b><span class="muted">ポイント ${S.pts} pt</span></div>
+    <div class="stat"><span class="muted">つづけて</span><b>${streakNow()} 日</b><span class="muted">ポイント ${S.pts} pt</span><button class="usepts" ${S.pts>0?'':'disabled'} onclick="APP.usePts()">ポイントをつかう</button></div>
   </div>
   <p class="muted">いま使える単語は ${WORDS.length} 語です（順次追加）。</p>`
 }
@@ -691,6 +693,37 @@ APP.pause=function(){ save(); home() };
 function logA(w,ok,kind){ S.log.push([today(),w,ok?1:0,kind]); if(S.log.length>4000) S.log=S.log.slice(-4000) }
 
 /* ===== 記録 ===== */
+/* --- ポイントをつかう --- */
+APP.usePts=function(msg){
+  render(`<header><button class="ghost" onclick="APP.home()">← もどる</button><h1>ポイントをつかう</h1></header>
+  <div class="card"><div class="hello">いくら引き出す？</div>
+  <div class="muted">いま ${S.pts} pt あります。</div>
+  <div class="row" style="margin-top:10px"><input id="ptn" class="ptin" type="number" inputmode="numeric" min="1" max="${S.pts}" placeholder="0"><b style="font-size:20px">pt</b></div>
+  ${msg?`<div class="verdict ng" style="font-size:15px;margin-top:6px">${esc(msg)}</div>`:''}
+  <div class="links" style="margin-top:12px"><button class="primary" onclick="APP.ptsOk()">引き出す</button><button onclick="APP.home()">やめる</button></div></div>
+  ${usedHtml()}`);
+  const i=document.getElementById('ptn'); if(i) i.focus();
+};
+APP.ptsOk=function(){
+  const v=(document.getElementById('ptn')||{}).value||'';
+  const n=Math.floor(Number(String(v).replace(/[^0-9]/g,'')));
+  if(!n||n<1) return APP.usePts('1以上の数を入れてね');
+  if(n>S.pts) return APP.usePts(`${S.pts} pt までしか引き出せないよ`);
+  render(`<header><h1>ポイントをつかう</h1></header>
+  <div class="card"><div class="hello">${n} pt 引き出します</div>
+  <div>のこりは ${S.pts} pt → <b>${S.pts-n} pt</b> になります。いい？</div>
+  <div class="links" style="margin-top:12px"><button class="primary" onclick="APP.ptsDo(${n})">引き出す</button><button onclick="APP.usePts()">もどる</button></div></div>`);
+};
+APP.ptsDo=function(n){
+  n=Math.floor(n); if(!(n>=1&&n<=S.pts)) return APP.usePts();
+  S.pts-=n; S.used=S.used||[]; S.used.push({d:today(),n,left:S.pts}); if(S.used.length>100) S.used=S.used.slice(-100); save();
+  render(`<header><h1>ポイントをつかう</h1></header>
+  <div class="card clear"><div class="em">🎁</div><div class="hello">${n} pt 引き出しました</div>
+  <div class="muted">のこり ${S.pts} pt</div>
+  <button class="primary big" onclick="APP.home()">もどる</button></div>`);
+};
+function usedHtml(){ const u=(S.used||[]).slice(-5).reverse(); if(!u.length) return '';
+  return `<div class="card"><div style="font-weight:700">これまでに使ったポイント</div><ul class="list">${u.map(x=>`<li>${esc(x.d.slice(5).replace('-','/'))}　${x.n} pt（のこり ${x.left} pt）</li>`).join('')}</ul></div>` }
 APP.menu=function(){
   render(`<header><button class="ghost" onclick="APP.home()">← もどる</button><h1>記録</h1></header>
   ${statsHtml()}
@@ -707,6 +740,7 @@ APP.menu=function(){
 function recordText(){
   const L=[]; L.push('【英単語の記録】'+today());
   L.push('直近7日の取り組み：'+days7()+'日／つづけて：'+streakNow()+'日／ポイント：'+S.pts+'pt');
+  const uu=(S.used||[]).slice(-5); if(uu.length) L.push('使ったポイント：'+uu.map(x=>x.d.slice(5)+' '+x.n+'pt').join('、'));
   L.push('覚えた：'+Object.keys(S.learned).length+'語／知ってる：'+Object.keys(S.known).length+'語');
   L.push('相棒：'+(monName()||'まだたまご')+'（'+EVO_NAME[stageOf(learnedCount())-1]+'）');
   const last=[]; for(let i=6;i>=0;i--){ const d=addDays(today(),-i), x=S.days[d]; last.push(d.slice(5)+' '+(x?(x.cleared?'クリア':'途中')+(x.mood==='tired'?'(疲)':'')+(x.newN!=null?' 新'+x.newN:''):'－')) }
