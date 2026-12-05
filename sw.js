@@ -1,7 +1,7 @@
 // 共通テスト英単語 — オフライン用
 // 単語を追加したら VERSION を変える。携帯はこの小さなファイルだけを確認し、
 // 変わっていたときだけアプリ本体を取り込み直す。
-const VERSION = 'sokutan-200-set-20261205a';
+const VERSION = 'sokutan-200-box-20261205b';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
